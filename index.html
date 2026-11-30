@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>BHAVANISHREE TAILORING SHOP</title>
+<meta name="description" content="வாடிக்கையாளர் அளவுகள் மற்றும் பேட்டர்ன் நிர்வாகம் — BHAVANISHREE TAILORING SHOP" />
+<meta name="theme-color" content="#6b1530" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="favicon.png" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Bhavanishree" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="app-shell">
+      <nav class="sidebar" id="sidebar" aria-label="முதன்மை வழிசெலுத்தல்"></nav>
+
+      <div class="main-column">
+        <header class="topbar" id="topbar"></header>
+        <main class="view" id="view-root" role="main">
+          <div class="boot-loading" id="boot-loading" role="status">
+            <img src="logo.png" alt="" width="72" height="72" />
+            <div>ஏற்றுகிறது…</div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <nav class="bottom-nav" id="bottom-nav" aria-label="முதன்மை வழிசெலுத்தல்"></nav>
+  </div>
+
+  <div id="modal-layer"></div>
+  <div id="toast-layer"></div>
+
+  <noscript>
+    <div class="boot-error" style="display:block">இந்த ஆப் இயங்க JavaScript தேவை. உங்கள் உலாவியில் JavaScript-ஐ இயக்கவும்.</div>
+  </noscript>
+
+  <!-- Safety net: if the app fails to start, show a message instead of a blank page. -->
+  <script>
+    (function () {
+      window.__appReady = false;
+      function showFatal(detail) {
+        if (window.__appReady) return;
+        var v = document.getElementById('view-root');
+        if (!v) return;
+        var safe = String(detail || '').replace(/[<>&]/g, '');
+        v.innerHTML = '<div class="empty-state"><div class="emoji">⚠️</div>' +
+          '<div class="msg">ஆப்-ஐ திறக்க முடியவில்லை</div>' +
+          '<div class="sub" style="max-width:460px;margin:8px auto 0;line-height:1.7">இணைய இணைப்பு இல்லாமலும் இந்த ஆப் இயங்க வேண்டும். ' +
+          'கீழே உள்ள பட்டனை அழுத்தி மீண்டும் முயற்சிக்கவும்.' +
+          (safe ? '<br/><span style="font-size:12px;opacity:.8">(' + safe + ')</span>' : '') + '</div>' +
+          '<button class="btn btn-primary" style="margin-top:18px;width:auto;padding:12px 26px" onclick="location.reload()">மீண்டும் முயற்சி</button></div>';
+      }
+      window.__showFatal = showFatal;
+      // A script file that could not load (e.g. missing from the server/cache).
+      window.addEventListener('error', function (e) {
+        var t = e && e.target;
+        if (t && t.tagName === 'SCRIPT') showFatal('script: ' + (t.getAttribute('src') || ''));
+        else if (!window.__appReady) showFatal(e && e.message);
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        if (!window.__appReady) showFatal(e && e.reason && e.reason.message);
+      });
+      // If nothing has appeared after 10 seconds, stop showing "loading".
+      setTimeout(function () { showFatal('timeout'); }, 10000);
+    })();
+  </script>
+
+  <!-- Everything below is local — no internet needed. -->
+  <script src="lib/xlsx.full.min.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
