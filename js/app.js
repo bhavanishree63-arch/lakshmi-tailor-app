@@ -82,7 +82,7 @@ const BODY_PATTERN_FIELDS = [
 // Pure body-fit formulas — identical to the standalone pattern generator.
 function computeBlousePatternDerived(rawInput) {
   const raw = rawInput || {};
-  const num = (v) => parseFloat(v) || 0;
+  const num = (v) => parseMeasure(v);
   return {
     shoulderLine: (num(raw.shoulder) / 2) - 1,
     armholeDepth: (num(raw.fullChest) / 6) - 0.5,
@@ -266,7 +266,7 @@ function buildBlousePatternCards(fields) {
   const f = fields || {};
   // Dart width is a light derived estimate from full chest vs upper chest (not a direct measurement field).
   const dartWidth = (f.fullChest != null && f.upperChest != null)
-    ? Math.max(0, (parseFloat(f.fullChest) - parseFloat(f.upperChest)) / 4)
+    ? Math.max(0, (parseMeasure(f.fullChest) - parseMeasure(f.upperChest)) / 4)
     : null;
 
   const backSvg = fillPatternSvg(PATTERN_BACK_SVG, {
@@ -398,12 +398,29 @@ function confirmDialog({ title, text, confirmLabel = 'உறுதி செய�
   });
 }
 
+// Measurement text may be: a number ("14", "14.5"), a fraction ("1/2", "27/4"),
+// a mixed number ("4 1/2", "4½"), or a range of those joined by a hyphen
+// ("14-15", "4.5-5", "4 1/2-5"). Whatever the person typed is stored exactly as typed.
+const UNICODE_FRACTIONS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
+const MEASURE_TOKEN = '(?:\\d+\\s*[½¼¾⅓⅔⅛⅜⅝⅞]|[½¼¾⅓⅔⅛⅜⅝⅞]|\\d+\\s+\\d+\\/[1-9]\\d*|\\d+\\/[1-9]\\d*|\\d+(?:\\.\\d{1,2})?)';
+const MEASURE_RE = new RegExp('^' + MEASURE_TOKEN + '(?:\\s*-\\s*' + MEASURE_TOKEN + ')*$');
+
 function isValidNumber(v) {
   if (v === '' || v == null) return true; // optional handled separately
-  // Accepts a plain measurement ("14", "14.5") or a range/combo written with a
-  // hyphen ("14-15", "14.5-1", "14-1/2" style) since tailors often note two
-  // linked values this way. At least one digit must appear before any hyphen.
-  return /^\d+(\.\d{1,2})?(\s*-\s*\d+(\.\d{1,2})?)*$/.test(String(v).trim());
+  return MEASURE_RE.test(String(v).trim());
+}
+
+// Numeric value of measurement text for the pattern calculations.
+// For a range the first value is used (same as before); fractions are evaluated.
+function parseMeasure(v) {
+  if (v === '' || v == null) return 0;
+  const first = String(v).split('-')[0].trim();
+  let m;
+  if ((m = first.match(/^(\d+)\s*([½¼¾⅓⅔⅛⅜⅝⅞])$/))) return Number(m[1]) + UNICODE_FRACTIONS[m[2]];
+  if (UNICODE_FRACTIONS[first] != null) return UNICODE_FRACTIONS[first];
+  if ((m = first.match(/^(\d+)\s+(\d+)\/(\d+)$/))) return Number(m[3]) ? Number(m[1]) + Number(m[2]) / Number(m[3]) : 0;
+  if ((m = first.match(/^(\d+)\/(\d+)$/))) return Number(m[2]) ? Number(m[1]) / Number(m[2]) : 0;
+  return parseFloat(first) || 0;
 }
 
 function measurementsEqual(a = {}, b = {}) {
@@ -917,7 +934,7 @@ async function renderPatternForm(patternId) {
         valid = false;
         input.classList.add('error');
         document.querySelector(`[data-err="pf-${f.key}"]`).hidden = false;
-        document.querySelector(`[data-err="pf-${f.key}"]`).textContent = 'சரியான எண்ணை (தசம மதிப்பு) உள்ளிடவும்.';
+        document.querySelector(`[data-err="pf-${f.key}"]`).textContent = 'சரியான எண்ணை உள்ளிடவும் (எ.கா. 14, 14.5, 4 1/2, 27/4, 4.5-5).';
       } else {
         fields[f.key] = v; // keep as typed (may be a plain number or a hyphenated range)
       }
@@ -1153,7 +1170,7 @@ async function renderCustomerForm(customerId) {
         <div class="field">
           <label>அளவு</label>
           <div class="unit-input">
-            <input type="text" class="extra-value" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="எ.கா. 2.5 அல்லது 4.5-5" value="${esc(item ? item.value : '')}" />
+            <input type="text" class="extra-value" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="எ.கா. 2.5, 4.5-5, 1/2" value="${esc(item ? item.value : '')}" />
             <span class="unit-tag">அங்குலம்</span>
           </div>
         </div>
@@ -1228,7 +1245,7 @@ async function renderCustomerForm(customerId) {
         valid = false;
         input.classList.add('error');
         document.querySelector(`[data-err="mf-${f.key}"]`).hidden = false;
-        document.querySelector(`[data-err="mf-${f.key}"]`).textContent = 'சரியான எண்ணை (தசம மதிப்பு) உள்ளிடவும்.';
+        document.querySelector(`[data-err="mf-${f.key}"]`).textContent = 'சரியான எண்ணை உள்ளிடவும் (எ.கா. 14, 14.5, 4 1/2, 27/4, 4.5-5).';
       } else if (v) {
         measurementValues[f.key] = v; // keep as typed (may be a plain number or a hyphenated range)
       }
@@ -1246,7 +1263,7 @@ async function renderCustomerForm(customerId) {
       let msg = '';
       if (!en) { msg = 'அளவு பெயரை உள்ளிடவும்.'; nameEl.classList.add('error'); }
       else if (!ev) { msg = 'அளவை உள்ளிடவும்.'; valEl.classList.add('error'); }
-      else if (!isValidNumber(ev)) { msg = 'சரியான எண்ணை உள்ளிடவும் (எ.கா. 2, 2.5, 4.5-5).'; valEl.classList.add('error'); }
+      else if (!isValidNumber(ev)) { msg = 'சரியான எண்ணை உள்ளிடவும் (எ.கா. 2, 2.5, 4.5-5, 1/2, 4 1/2).'; valEl.classList.add('error'); }
       if (msg) { valid = false; err.textContent = msg; err.hidden = false; return; }
       extraMeasurements.push({ id: row.dataset.id, name: en, value: ev });
     });
@@ -1876,10 +1893,24 @@ async function renderImportCsv() {
 
     try {
       const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: 'array' });
+      const wb = XLSX.read(buf, { type: 'array', cellNF: true });
       const sheetName = wb.SheetNames.find((n) => n.indexOf('வாடிக்கை') !== -1) || wb.SheetNames[0];
       const sheet = wb.Sheets[sheetName];
       const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      const sheetRange = sheet['!ref'] ? XLSX.utils.decode_range(sheet['!ref']) : { s: { r: 0, c: 0 } };
+
+      // Read a measurement cell as text. Excel turns things typed like "8-9" or "1/2"
+      // into dates; those are converted back to day-month ("8-9") and flagged.
+      const measureCell = (rowIdx, colIdx) => {
+        const cell = sheet[XLSX.utils.encode_cell({ r: rowIdx + sheetRange.s.r, c: colIdx + sheetRange.s.c })];
+        if (!cell || cell.v == null || cell.v === '') return { text: '', fromDate: false };
+        if (cell.t === 'n' && cell.z && XLSX.SSF.is_date(cell.z)) {
+          const d = XLSX.SSF.parse_date_code(cell.v);
+          if (d) return { text: `${d.d}-${d.m}`, fromDate: true };
+        }
+        if (cell.t === 'n') return { text: String(Math.round(cell.v * 100) / 100), fromDate: false };
+        return { text: String(cell.v).trim(), fromDate: false };
+      };
 
       // rows[0] = header, rows[1] = example row (skipped), data starts row index 2
       const customers = [];
@@ -1914,9 +1945,16 @@ async function renderImportCsv() {
         const fields = {};
         Object.keys(IMPORT_FIELD_COLUMNS).forEach((key) => {
           const idx = IMPORT_FIELD_COLUMNS[key];
-          const v = String(row[idx] || '').trim();
-          if (v && isValidNumber(v)) fields[key] = v;
-          else if (v) warnings.push(`வரிசை ${r + 1} (${name}): "${key}" மதிப்பு "${v}" சரியில்லை — தவிர்க்கப்பட்டது.`);
+          const cellInfo = measureCell(r, idx);
+          const v = cellInfo.text;
+          const fieldDef = fieldsForModel(model).find((f) => f.key === key);
+          const fieldLabel = fieldDef ? fieldDef.label : key;
+          if (v && isValidNumber(v)) {
+            fields[key] = v;
+            if (cellInfo.fromDate) warnings.push(`வரிசை ${r + 1} (${name}): "${fieldLabel}" Excel-இல் தேதியாக மாறியிருந்தது — "${v}" என எடுக்கப்பட்டது. சரிபார்க்கவும்.`);
+          } else if (v) {
+            warnings.push(`வரிசை ${r + 1} (${name}): "${fieldLabel}" மதிப்பு "${v}" சரியில்லை — தவிர்க்கப்பட்டது.`);
+          }
         });
         if (Object.keys(fields).length > 0) {
           measurements.push({ id: DB.uid(), customerId: custId, model, fields, createdAt });
